@@ -1,0 +1,35 @@
+name: Image publiée
+
+# L'etape govulncheck de test.yml analyse le code avec le dernier Go : elle ne
+# dit rien de l'image deja publiee, construite avec le Go de son jour. Chaque
+# semaine, le binaire de l'image est donc analyse lui-meme : un echec ici
+# demande de publier une nouvelle version. Fichier separe : il ne peut pas
+# bloquer une publication.
+on:
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: image-publiee
+  cancel-in-progress: true
+
+jobs:
+  failles:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+
+      - name: Failles connues (govulncheck)
+        run: |
+          set -eu
+          docker create --name mire ghcr.io/floopich/mire:latest
+          docker cp mire:/usr/local/bin/mire mire
+          go version mire
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -mode=binary mire

@@ -1,0 +1,13 @@
+.git
+.github
+docs
+testdata
+*.md
+*.db
+*.db-wal
+*.db-shm
+/data
+/dist
+tools
+.env
+*.env

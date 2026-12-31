@@ -1,0 +1,48 @@
+# Service systemd de Mire. Installation : docs/configuration.md.
+[Unit]
+Description=Mire, surveillance d'une ligne câble DOCSIS
+Documentation=https://github.com/floopich/mire
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=mire
+Group=mire
+# Réglages imposés, au format de .env.exemple.
+EnvironmentFile=-/etc/mire/mire.env
+Environment=MIRE_DONNEES=/var/lib/mire
+ExecStart=/usr/local/bin/mire
+Restart=on-failure
+RestartSec=10s
+
+# Durcissement.
+StateDirectory=mire
+StateDirectoryMode=0750
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectClock=true
+ProtectHostname=true
+ProtectKernelLogs=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+# Base, sauvegardes et fichiers temporaires lisibles par le seul compte mire.
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

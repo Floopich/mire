@@ -1,0 +1,82 @@
+name: Publication
+
+on:
+  push:
+    # Seul un numéro de version publie : v1.2.3, ou v1.2.3-rc1. Un tag mal
+    # formé (v.1.2.3, v1.2) ne déclenche rien.
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions: {}
+
+jobs:
+  # Un tag dont les tests echouent ne publie rien.
+  tests:
+    uses: ./.github/workflows/test.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  binaires:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Attestation de provenance des binaires.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Derniere version stable de Go, correctifs de securite compris : go.mod
+      # ne fixe que la version minimale.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+          # Sans cache : un binaire publie ne doit rien a une execution
+          # precedente.
+          cache: false
+
+      # Binaires statiques en Go pur, pour une installation sans Docker :
+      # NAS, Raspberry Pi.
+      - name: Compilation
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          set -eu
+          mkdir -p dist
+          for cible in linux/amd64 linux/arm64 linux/arm/7; do
+            IFS=/ read -r os arch arm <<<"$cible"
+            # Nom sans version : releases/latest/download/<nom> designe ainsi
+            # toujours la derniere version, sans adresse a mettre a jour.
+            nom="mire-${os}-${arch}${arm:+v$arm}"
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOARM=$arm \
+              go build -trimpath -tags purego -ldflags "-s -w -X main.version=$VERSION" \
+              -o "dist/$nom" ./cmd/mire
+          done
+          # L'unite systemd de cette version, verifiee avec les binaires.
+          cp deploy/mire.service dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+
+      # Provenance verifiable : gh attestation verify <binaire> -R <depot>.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Un tag a suffixe (v1.2.0-rc1) publie une pre-version. Les notes
+        # reprennent le message du commit tague.
+        run: |
+          set -eu
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then genre=--prerelease; else genre=--latest; fi
+          {
+            git log -1 --format=%b "${GITHUB_SHA}"
+            echo
+            echo "Mise à jour : \`docker compose pull && docker compose up -d\`"
+          } > notes.md
+          # Brouillon d'abord : une version publiee est immuable et ne recoit
+          # plus de fichiers. Elle n'est publiee qu'une fois les binaires joints.
+          gh release create "${GITHUB_REF_NAME}" dist/* --draft --title "Mire ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag
+          gh release edit "${GITHUB_REF_NAME}" --draft=false "$genre"

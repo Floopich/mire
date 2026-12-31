@@ -1,0 +1,80 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Chaque semaine, pour les failles publiees depuis le dernier changement.
+  schedule:
+    - cron: "17 5 * * 1"
+  # Appele par la publication et l'image : un tag dont les tests echouent ne
+  # publie rien.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Derniere version stable de Go, correctifs de securite compris : go.mod
+      # ne fixe que la version minimale.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+          cache: true
+
+      - name: Formatage
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Fichiers non formates :"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Analyse statique
+        run: go vet ./...
+
+      - name: Tests (pilote cgo)
+        run: go test -race ./...
+
+      # Les binaires distribues sont compiles en Go pur : si seule la variante
+      # cgo etait testee, une regression du pilote ne se verrait qu'apres la
+      # publication.
+      - name: Tests (pilote Go pur)
+        run: go test -tags purego ./...
+
+      # L'image et les binaires existent aussi en armv7, ou un int tient sur
+      # 32 bits : les compteurs du modem depassent 2^31. Les tests tournent
+      # donc aussi sur une architecture 32 bits.
+      - name: Tests en 32 bits (pilote Go pur)
+        env:
+          CGO_ENABLED: "0"
+          GOARCH: "386"
+        run: go test -tags purego ./...
+
+      - name: Failles connues (govulncheck)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -tags purego ./...
+
+      # Workflows : jetons trop larges, injections, actions vulnerables.
+      - name: Securite des workflows (zizmor)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pipx run zizmor==1.31.1 --format=github .github/workflows
+
+      - name: Compilation croisee du binaire distribue
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          # Memes cibles que la publication (release.yml) :
+          # une cible cassee se voit ici, pas le jour du tag.
+          for cible in linux/arm64 linux/arm linux/amd64; do
+            GOOS="${cible%/*}" GOARCH="${cible#*/}" \
+              go build -tags purego ./... || exit 1
+          done

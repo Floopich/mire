@@ -1,0 +1,184 @@
+{{define "extra-css"}}<link rel="stylesheet" href="{{asset "/reglages.css"}}">{{end}}
+{{define "actions"}}{{template "logout" .}}{{end}}
+
+{{define "content"}}
+<div class="page-head">
+ <a class="btn text icon-btn{{if .Explicit}} to-home{{end}}" href="/" aria-label="Revenir à la vue d'ensemble">{{icon "retour"}}</a>
+ {{if .Explicit}}<a class="btn text icon-btn to-list" href="/reglages" aria-label="Revenir aux réglages">{{icon "retour"}}</a>{{end}}
+ <h1 class="headline-s">Réglages</h1>
+</div>
+
+<div class="settings{{if .Explicit}} chosen{{end}}">
+ <nav class="settings-nav" aria-label="Rubriques des réglages">
+  {{range .NavSections}}
+  <h2 class="nav-heading label-l">{{.Title}}</h2>
+  <ul class="nav-list">
+   {{range .Items}}<li><a href="/reglages/{{.ID}}"{{if .Current}} class="current"{{if $.Explicit}} aria-current="page"{{end}}{{end}}>
+    {{icon .Icon}}
+    <span class="nav-text"><span class="title-m">{{.Title}}</span><small class="body-m{{if .Attention}} attention{{end}}">{{.Summary}}</small></span>
+    <span class="chevron">{{icon "suivant"}}</span>
+   </a></li>{{end}}
+  </ul>
+  {{end}}
+ </nav>
+
+ <div class="settings-detail">
+ {{if .Group}}{{with .Group}}
+ <section class="card settings-panel" aria-labelledby="titre-rubrique">
+  <form method="post" action="/reglages/{{.ID}}">
+   <header class="panel-head">
+    <h2 id="titre-rubrique" class="title-l">{{.Title}}</h2>
+    {{with .Help}}<p class="body-m muted">{{.}}</p>{{end}}
+   </header>
+   {{with .Toggle}}
+   <div class="main-switch">
+    <label class="title-m" for="{{.ID}}">{{.Label}}</label>
+    {{template "switch" .}}
+   </div>
+   {{if .Locked}}<p class="help body-m locked">{{icon "verrou"}}{{if .Checked}}Activée{{else}}Désactivée{{end}} par la variable {{.Env}}.</p>{{end}}
+   {{end}}
+   {{if .DemoLocked}}<p class="help body-m locked">{{icon "verrou"}}Non modifiable en démonstration : cette rubrique contacte d'autres appareils.</p>{{end}}
+   {{if .Saved}}<div class="notice ok" role="status">{{icon "check"}}<p>Réglages enregistrés et appliqués.</p></div>{{end}}
+   {{with .Err}}<div class="notice alerte" role="alert">{{icon "alerte"}}<p>{{.}}</p></div>{{end}}
+   {{with $.Testing}}{{template "working" .}}{{end}}
+   {{with $.Searching}}{{template "working" .}}{{end}}
+   {{with $.Test}}<div class="notice {{if .OK}}ok{{else}}alerte{{end}}" role="status">{{if .OK}}{{icon "check"}}{{else}}{{icon "alerte"}}{{end}}<p>{{.Message}}</p></div>{{end}}
+   {{if .Fields}}<div class="reveal fields">
+    {{range .Fields}}{{template "field" .}}{{end}}
+   </div>{{end}}
+   {{if not .Inert}}<div class="form-actions">
+    <button type="submit" class="btn filled">Enregistrer</button>
+    {{if not $.Demo}}
+    {{if eq .ID "modem"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/modem/tester">Enregistrer et tester</button>
+    <a class="btn text" href="/reglages/modem?detecter=1">Détecter le modem</a>
+    {{end}}
+    {{if eq .ID "notifications"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/notifications/tester">Enregistrer et envoyer un essai</button>
+    {{end}}
+    {{if eq .ID "meteo"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/meteo/tester">Enregistrer et tester</button>
+    {{end}}
+    {{if eq .ID "debit"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/debit/tester">Enregistrer et tester</button>
+    {{end}}
+    {{if eq .ID "domotique"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/domotique/tester">Enregistrer et tester</button>
+    {{end}}
+    {{if eq .ID "versions"}}
+    <button type="submit" class="btn tonal" formaction="/reglages/versions/tester">Vérifier maintenant</button>
+    {{end}}
+    {{end}}
+   </div>{{end}}
+  </form>
+  {{if and (eq .ID "modem") $.Detecting}}
+  <div class="detected">
+   <h3 class="title-m">Appareils trouvés</h3>
+   {{if $.Detected}}
+   <ul class="list one">
+    {{range $.Detected}}
+    <li><form method="post" action="/reglages/modem" class="row {{if .Model}}bon{{else if .DOCSIS}}tolere{{else}}inconnu{{end}}">
+     <span class="main"><span class="title-m">{{.URL}}</span><small>{{or .Title "page sans titre"}}</small></span>
+     <span class="state"><span class="tag">{{if .Model}}{{.Model.Label}}{{else if .DOCSIS}}modem câble non pris en charge{{else}}autre appareil{{end}}</span></span>
+     <input type="hidden" name="modem.adresse" value="{{.URL}}">
+     {{with .Model}}<input type="hidden" name="modem.modele" value="{{.ID}}">{{end}}
+     <button type="submit" class="btn tonal">Utiliser</button>
+     {{if and (not .Model) .DOCSIS}}<a class="btn text" href="/modem/proposer?adresse={{.URL}}">Proposer</a>{{end}}
+    </form></li>
+    {{end}}
+   </ul>
+   {{else}}<p class="body-m muted">Aucun modem trouvé : saisissez son adresse.</p>{{end}}
+  </div>
+  {{end}}
+  {{if eq .ID "versions"}}{{with $.Release}}
+  <div class="notice info" role="status">{{icon "info"}}<p>{{.Message}} <a href="{{.Link}}" rel="noopener noreferrer" target="_blank">{{.LinkLabel}}</a></p></div>
+  <p class="help body-m">Mettre à jour : <code>docker compose pull &amp;&amp; docker compose up -d</code>, ou remplacez le binaire.</p>
+  {{end}}{{end}}
+  {{if eq .ID "supervision"}}{{with $.Supervision}}
+  <div class="service-log recipes">
+   <h3 class="title-m">Configurer un outil</h3>
+   <div class="field select"><select id="r-outil" aria-describedby="r-outil-aide">
+    {{range .Tools}}<option value="{{.ID}}">{{.Name}}</option>{{end}}
+   </select><label for="r-outil">Outil</label></div>
+   <p class="help body-m" id="r-outil-aide">Adresses vues depuis ce navigateur. Un appui sélectionne une valeur entière.</p>
+   {{range .Tools}}<dl class="recipe" data-outil="{{.ID}}">
+    {{range .Rows}}<dt class="body-m">{{.Label}}</dt><dd>{{if .Block}}<pre><code class="all">{{.Value}}</code></pre>{{else if .Plain}}<span class="body-m">{{.Value}}</span>{{else}}<code class="all">{{.Value}}</code>{{end}}</dd>{{end}}
+    {{with .Note}}<dd class="note body-m">{{.}}</dd>{{end}}
+   </dl>{{end}}
+   <p class="help body-m"><a href="https://github.com/floopich/mire/blob/main/docs/integrations.md#supervision" rel="noopener noreferrer" target="_blank">Détails et autres outils</a></p>
+  </div>
+  {{end}}{{end}}
+  {{if eq .ID "sauvegarde"}}
+  <div class="service-log">
+   {{with $.Backups}}<p class="help body-m">{{if .Count}}Dernière copie : {{fmtTime .Last}}, {{.Size}} · {{.Count}} dans <code>{{.Dir}}</code>.{{else}}Aucune copie automatique pour l'instant.{{end}}</p>{{end}}
+   <h3 class="title-m">Télécharger une copie</h3>
+   <div class="form-actions">
+    <a class="btn filled" href="/reglages/sauvegarde/telecharger" download>{{icon "telecharger"}}Sauvegarde complète</a>
+    <a class="btn tonal" href="/reglages/sauvegarde/telecharger?secrets=non" download>{{icon "telecharger"}}Sans mots de passe ni jetons</a>
+   </div>
+   <p class="help body-m">Complète : mots de passe et jetons compris{{with $.Backups}}{{if .Sealed}}, chiffrés : la clé des secrets est nécessaire pour la restaurer{{end}}{{end}}. Sans mots de passe : à ressaisir après restauration, celui de l'interface compris.</p>
+   <p class="help body-m">Restaurer : <code>mire restauration FICHIER</code>, Mire arrêté.</p>
+  </div>
+  {{end}}
+  {{if eq .ID "journal"}}
+  <div class="service-log">
+   {{if $.NoLog}}<p class="body-m muted">Indisponible en démonstration.</p>{{else}}
+   <div class="form-actions"><a class="btn tonal" href="/reglages/journal/telecharger" download>{{icon "telecharger"}}Télécharger le journal</a></div>
+   <ol class="log-lines">
+    {{range $.Log}}<li class="{{.Class}}"><time>{{.Time}}</time><span class="lvl">{{.Level}}</span><span class="msg">{{.Message}}{{with .Attrs}} <span class="attrs">{{.}}</span>{{end}}</span></li>{{end}}
+   </ol>{{end}}
+  </div>
+  {{end}}
+ </section>
+ {{end}}{{else if eq .Section "securite"}}
+ <section class="card settings-panel" aria-labelledby="titre-rubrique">
+  {{if .Demo}}
+  <header class="panel-head">
+   <h2 id="titre-rubrique" class="title-l">Sécurité</h2>
+   <p class="body-m muted">La démonstration s'ouvre sans mot de passe : rien à changer ici.</p>
+  </header>
+  {{else}}
+  <form method="post" action="/reglages/mot-de-passe">
+   <header class="panel-head">
+    <h2 id="titre-rubrique" class="title-l">Sécurité</h2>
+    <p class="body-m muted">Le changer ferme les autres sessions.</p>
+   </header>
+   {{if .PasswordOK}}<div class="notice ok" role="status">{{icon "check"}}<p>Mot de passe changé.</p></div>{{end}}
+   {{with .PasswordErr}}<div class="notice alerte" role="alert">{{icon "alerte"}}<p>{{.}}</p></div>{{end}}
+   <div class="fields">
+    <div class="field-row"><div class="field"><input id="mdp-actuel" name="actuel" type="password" autocomplete="current-password" placeholder=" " required><label for="mdp-actuel">Mot de passe actuel</label></div></div>
+    <div class="field-row"><div class="field"><input id="mdp-nouveau" name="nouveau" type="password" autocomplete="new-password" placeholder=" " minlength="8" required><label for="mdp-nouveau">Nouveau mot de passe</label></div><p class="help body-m">Huit caractères au minimum.</p></div>
+    <div class="field-row"><div class="field"><input id="mdp-confirmation" name="confirmation" type="password" autocomplete="new-password" placeholder=" " minlength="8" required><label for="mdp-confirmation">Confirmation</label></div></div>
+   </div>
+   <div class="form-actions"><button type="submit" class="btn filled">Changer le mot de passe</button></div>
+  </form>
+  {{end}}
+ </section>
+ {{end}}
+ </div>
+</div>
+{{end}}
+
+{{define "switch"}}<label class="switch" for="{{.ID}}">
+ <input type="checkbox" role="switch" id="{{.ID}}" name="{{.Key}}" value="true"{{if .Checked}} checked{{end}}{{if .Locked}} disabled{{end}}>
+ <span class="track" aria-hidden="true"><span class="thumb"></span></span>
+ <span class="sr">{{.Label}}</span>
+</label>{{end}}
+
+{{define "field"}}{{with .Heading}}<h3 class="title-m field-heading">{{.}}</h3>{{end}}{{if .OnlyAttr}}<div class="field-row only" data-condition="{{.OnlyAttr}}">{{else}}<div class="field-row">{{end}}
+ {{if .IsBool}}
+ <div class="bool-row"><label class="body-l" for="{{.ID}}">{{.Label}}</label>{{template "switch" .}}</div>
+ {{else if eq .Key "application.icone"}}
+ <fieldset class="icon-choices"{{if .Locked}} disabled{{end}}>
+  <legend class="label-l">{{.Label}}</legend>
+  {{$v := .Value}}{{$k := .Key}}{{range .Options}}<label><input type="radio" name="{{$k}}" value="{{.Value}}"{{if eq .Value $v}} checked{{end}}><img src="{{iconSrc .Value}}" width="72" height="72" alt=""><span class="label-l">{{.Label}}</span></label>{{end}}
+ </fieldset>
+ {{else if .IsSelect}}
+ <div class="field select"><select id="{{.ID}}" name="{{.Key}}"{{if .Locked}} disabled{{end}}>
+  {{$v := .Value}}{{range .Options}}<option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>{{end}}
+ </select><label for="{{.ID}}">{{.Label}}</label></div>
+ {{else}}
+ <div class="field"><input id="{{.ID}}" name="{{.Key}}" type="{{.Type}}" value="{{.Value}}" placeholder="{{if and .IsPassword .IsSet}}••••••••{{else}}{{or .Placeholder " "}}{{end}}"{{if .IsPassword}} autocomplete="new-password"{{end}}{{if .Locked}} disabled{{end}}><label for="{{.ID}}">{{.Label}}{{if and .IsPassword .IsSet}}{{with .Host}} (enregistrée : {{.}}/…){{else}} (enregistré){{end}}{{end}}</label></div>
+ {{end}}
+ {{if .Locked}}<p class="help body-m locked">{{icon "verrou"}}{{if .Env}}Imposé par la variable {{.Env}}.{{else}}Fixé pour la démonstration.{{end}}</p>{{else}}{{with .Help}}<p class="help body-m">{{.}}</p>{{end}}{{if and .IsPassword .IsSet}}<label class="clear-value body-m"><input type="checkbox" name="{{.ClearName}}" value="1">Effacer la valeur enregistrée</label>{{end}}{{end}}
+</div>{{end}}

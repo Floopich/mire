@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="fr"{{with theme}} data-theme="{{.}}"{{end}}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="{{colorScheme}}">
+<meta name="referrer" content="same-origin">
+{{if .Refresh}}<meta http-equiv="refresh" content="{{.Refresh}}">{{end}}
+<title>{{.Title}} – Mire</title>
+<link rel="icon" href="/static/mire.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{appleIcon}}">
+<meta name="theme-color" content="#E8817F">
+<link rel="preload" href="/static/roboto-flex.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{asset "/static/mire.css"}}">
+{{block "extra-css" .}}{{end}}
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header class="app-bar">
+ <a class="brand" href="/" aria-label="Mire, vue d'ensemble">
+  {{template "logo" .}}
+  <span>Mire</span>
+ </a>
+ {{block "actions" .}}{{end}}
+</header>
+{{if .Demo}}<aside class="demo-band body-m" aria-label="Démonstration">{{icon "info"}}<span>Démonstration : données fictives.</span>{{if .DemoExit}}<form method="post" action="/demo/quitter"><button type="submit" class="btn filled">Configurer pour ma ligne</button></form>{{end}}</aside>{{end}}
+<main id="contenu">
+{{template "content" .}}
+</main>
+<footer class="foot body-m">
+ <p>{{if .InApp}}<a href="/reglages/versions">Mire {{.Version}}</a> · <a href="/comprendre">Comprendre les mesures</a>{{else}}Mire {{.Version}}{{end}}</p>
+</footer>
+</body>
+</html>
+
+{{define "logo"}}<svg viewBox="0 0 128 128" class="logo" aria-hidden="true">
+ <rect x="14" y="28" width="16" height="76" class="barre"/>
+ <rect x="35" y="46" width="16" height="58" class="barre"/>
+ <rect x="56" y="70" width="16" height="34" class="barre-seuil"/>
+ <rect x="77" y="46" width="16" height="58" class="barre"/>
+ <rect x="98" y="28" width="16" height="76" class="barre"/>
+ <line x1="4" y1="58" x2="124" y2="58" class="seuil"/>
+</svg>{{end}}
+
+{{define "working"}}<div class="working" role="status" aria-live="polite">
+ <p class="body-l"><b>{{.Step}}…</b></p>
+ <div class="indeterminate" aria-hidden="true"></div>
+ <p class="body-m muted">{{.Elapsed}}</p>
+</div>{{end}}
+
+{{define "logout"}}<nav class="menu label-m" aria-label="Menu">
+ <a href="/"{{if eq .MenuSection "ligne"}} aria-current="page"{{end}}><span class="pill">{{icon "analyse"}}</span><span>Ligne</span></a>
+ <a href="/internet"{{if eq .MenuSection "internet"}} aria-current="page"{{end}}><span class="pill">{{icon "connexion"}}</span><span>Internet</span></a>
+ <a href="/historique"{{if eq .MenuSection "historique"}} aria-current="page"{{end}}><span class="pill">{{icon "journal"}}</span><span>Historique</span></a>
+ <a href="/modem"{{if eq .MenuSection "modem"}} aria-current="page"{{end}}><span class="pill">{{icon "modem"}}</span><span>Modem</span></a>
+ <a href="/reglages"{{if eq .MenuSection "reglages"}} aria-current="page"{{end}}><span class="pill">{{icon "reglages"}}</span><span>Réglages</span></a>
+</nav>
+{{if not .Demo}}<form class="sortie" method="post" action="/deconnexion">
+ <button type="submit" class="btn text icon-btn" aria-label="Se déconnecter" title="Se déconnecter">{{icon "sortie"}}</button>
+</form>{{end}}{{end}}
+
+{{define "windows"}}<nav class="group" aria-label="Période affichée">
+ {{range .Windows}}<a href="{{$.Path}}?heures={{.Hours}}{{with $.Period.Fin}}&amp;fin={{.}}{{end}}{{if eq $.Path "/"}}#canaux{{end}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+</nav>{{end}}
+
+{{define "periode"}}<nav class="periode" aria-label="Remonter dans le temps">
+ <a class="btn tonal" href="{{.Period.Prev}}">{{icon "retour"}}Période précédente</a>
+ {{if not .Period.Live}}<span class="label-l">{{.Period.Label}}</span>
+ <a class="btn tonal" href="{{.Period.Next}}">Période suivante{{icon "suivant"}}</a>
+ <a class="btn text" href="{{.Period.Now}}">Revenir à maintenant</a>{{end}}
+</nav>{{end}}
+
+{{define "event"}}<li class="event {{if .Note}}note{{else}}{{.Level}}{{end}}">
+ {{if .Note}}<span class="pip">{{icon "note"}}</span>{{else}}<svg class="pip" viewBox="0 0 48 48" aria-hidden="true"><path d="{{shapeD .Level}}"/></svg>{{end}}
+ <time class="label-l" datetime="{{.Time.UTC.Format "2006-01-02T15:04:05Z"}}">{{hour .Time}}</time>
+ <p class="body-m">{{if .Note}}<b>Note.</b> {{end}}{{.Message}}{{with .Href}} <a href="{{.}}">Voir le canal</a>{{end}}{{if .Deletable}} <button type="submit" form="note-{{.ID}}" class="link-btn">Supprimer</button>{{end}}</p>
+</li>{{end}}
+
+{{define "event-recent"}}<li class="event {{if .Note}}note{{else}}{{.Level}}{{end}}">
+ {{if .Note}}<span class="pip">{{icon "note"}}</span>{{else}}<svg class="pip" viewBox="0 0 48 48" aria-hidden="true"><path d="{{shapeD .Level}}"/></svg>{{end}}
+ <time class="label-l" datetime="{{.Time.UTC.Format "2006-01-02T15:04:05Z"}}">{{ago .Time}}</time>
+ <p class="body-m">{{if .Note}}<b>Note.</b> {{end}}{{.Message}}{{with .Href}} <a href="{{.}}">Voir le canal</a>{{end}}{{if .Deletable}} <button type="submit" form="note-{{.ID}}" class="link-btn">Supprimer</button>{{end}}</p>
+</li>{{end}}
+
+{{define "badge"}}<div class="badge {{.}}"><svg class="shape" viewBox="0 0 48 48" aria-hidden="true"><path d="{{shapeD .}}"/></svg>{{levelIcon .}}</div>{{end}}
+
+{{define "count"}}{{.}} {{if gt . 1}}canaux{{else}}canal{{end}}{{end}}
+
+{{define "row"}}<li><a class="row {{.Level}}" href="{{.Href}}">
+ <span class="chip"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="{{shapeD .Level}}"/></svg><b><span class="sr">Canal </span>{{.ID}}</b></span>
+ <span class="main"><span class="title-m">{{fmtMHz .Freq}}</span><small>{{or .Modulation "—"}}</small></span>
+ <span class="value"><small>Puissance</small>{{fmtValue .Power "dBmV"}}</span>
+ {{if .SNRColumn}}<span class="value"><small>SNR</small>{{fmtValue .SNR "dB"}}</span>{{end}}
+ <span class="state"><span class="tag">{{levelIcon .Level}}{{label .Level}}</span>{{with .Note}}<span class="note">{{.}}</span>{{end}}</span>
+</a></li>{{end}}
+
+{{define "count-more"}}{{if eq . 1}}Et une autre mesure hors plage, sur la page du canal.{{else}}Et {{.}} autres mesures hors plage, sur la page de chaque canal.{{end}}{{end}}
