@@ -78,13 +78,21 @@ Dans `internal/modem/registry.go` :
 
 ## Ajouter un opérateur
 
-Ouvrez une demande **« Nouvel opérateur »**, ou proposez un fichier `internal/operator/profiles/<id>.json` :
+Essayez d'abord vos seuils avec un [profil personnel](docs/configuration.md#profil-personnel), au même format. Ouvrez ensuite une demande **« Nouvel opérateur »**, ou proposez un fichier `internal/operator/profiles/<id>.json` :
 
 - `default_modem_url` : adresse du modem, souvent `http://192.168.100.1` ;
 - `default_modem` : modem fourni par l'opérateur ;
 - `calibrated` : `true` si les seuils viennent de sources vérifiables ; sinon, la ligne n'est pas jugée ;
 - `source`, `notes` : origine et limites des seuils ;
 - `thresholds` : puissance par modulation, SNR minimal, modulation montante, erreurs.
+
+| Champ de `thresholds` | Rôle |
+|---|---|
+| `downstream_power`, `upstream_power` | puissance en dBmV par modulation : plage `good`, puis `warning` et `critical`, chacune contenant la précédente |
+| `snr` | SNR minimal en dB par modulation : `good_min`, `warning_min`, `critical_min`, en ordre décroissant |
+| `downstream_default`, `upstream_default`, `snr_default` | ligne du tableau appliquée à une modulation absente |
+| `upstream_modulation`, `upstream_ofdma` | modulation montante, en ordre QAM : critique jusqu'à `critical_max_qam`, à surveiller jusqu'à `warning_max_qam`, tolérée jusqu'à `tolerated_max_qam` |
+| `errors` | erreurs de la voie descendante, ci-dessous |
 
 | Champ `errors` | Rôle | Défaut |
 |---|---|---|

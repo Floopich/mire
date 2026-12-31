@@ -159,7 +159,7 @@ func Groups() []Group {
 
 			Defs: []Def{
 				{Key: Profile, Env: "MIRE_PROFIL", Kind: Select, Default: "voo", Label: "Profil d'opérateur",
-					Help: "Abonné Orange : votre réseau câble, VOO ou Telenet.", Options: profileOptions},
+					Help: "Absent de la liste : « Autre opérateur », ou un profil personnel avec vos seuils. En Belgique, abonné Orange : votre réseau câble.", Options: profileOptions},
 				{Key: OFDMAFloor, Env: "MIRE_OFDMA_PLANCHER", Kind: Select, Label: "Modulation habituelle de la voie montante OFDMA",
 					Help: "Si votre segment reste en basse modulation.",
 					Options: func() []Option {

@@ -6,9 +6,11 @@ import (
 	"io"
 	"net/netip"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/floopich/mire/internal/operator"
 	"github.com/floopich/mire/internal/settings"
 )
 
@@ -103,6 +105,13 @@ func parseConfigArgs(name string, args []string, getenv func(string) string, out
 	for key, v := range overrides {
 		if s := strings.TrimSpace(*v); s != "" {
 			c.Forced[key] = s
+		}
+	}
+	// Avant de verifier les reglages : un profil personnel est un choix valable.
+	operator.UseDir(filepath.Join(c.DataDir, operator.DirName))
+	if id := c.Forced[settings.Profile]; id != "" {
+		if _, err := operator.Load(id); err != nil {
+			return c, nil, err
 		}
 	}
 	return c, fs.Args(), c.Forced.Validate()

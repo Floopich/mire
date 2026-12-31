@@ -1,6 +1,6 @@
 // Package operator porte les profils d'operateur : adresse et modele du
 // modem par defaut, seuils de la ligne. Un operateur est un fichier JSON
-// dans profiles/.
+// dans profiles/, ou un profil personnel (custom.go).
 package operator
 
 import (
@@ -199,7 +199,11 @@ func normalize(modulation string) string {
 	return s
 }
 
+// Load lit un profil : embarque, sinon personnel.
 func Load(id string) (Profile, error) {
+	if !builtin(id) {
+		return loadCustom(id)
+	}
 	data, err := profileFS.ReadFile("profiles/" + id + ".json")
 	if err != nil {
 		return Profile{}, fmt.Errorf("profil %q inconnu", id)
@@ -214,7 +218,7 @@ func Load(id string) (Profile, error) {
 	return p, nil
 }
 
-// All renvoie tous les profils embarques, tries par identifiant.
+// All renvoie tous les profils, personnels compris, tries par identifiant.
 func All() ([]Profile, error) {
 	entries, err := profileFS.ReadDir("profiles")
 	if err != nil {
@@ -229,6 +233,8 @@ func All() ([]Profile, error) {
 		}
 		out = append(out, p)
 	}
+	custom, _ := Custom()
+	out = append(out, custom...)
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out, nil
 }

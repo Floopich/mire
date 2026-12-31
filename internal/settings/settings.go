@@ -265,6 +265,16 @@ func Clear(ctx context.Context, db *sql.DB, forced Source, keys []string) error 
 // Locked dit si la valeur est imposee par l'environnement.
 func (v Values) Locked(k string) bool { return v.locked[k] }
 
+// Chosen dit si un reglage a ete choisi, par l'environnement ou dans la page,
+// plutot que laisse a sa valeur par defaut.
+func Chosen(ctx context.Context, db *sql.DB, forced Source, k string) (bool, error) {
+	if forced[k] != "" {
+		return true, nil
+	}
+	v, err := store.Setting(ctx, db, key(k), "")
+	return v != "", err
+}
+
 // Set enregistre des valeurs saisies dans la page Reglages.
 //
 // Une valeur imposee par l'environnement est ignoree : la page ne peut pas

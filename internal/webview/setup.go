@@ -249,7 +249,18 @@ func (s *Server) handleSetupModemSave(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleSetupOperator(w http.ResponseWriter, r *http.Request) {
-	s.render(w, http.StatusOK, "setup", s.setupView("operateur", 2))
+	v := s.setupView("operateur", 2)
+	// Rien n'est preselectionne avant un premier choix : juger une ligne avec
+	// les seuils d'un autre reseau serait trompeur.
+	chosen, err := settings.Chosen(r.Context(), s.db, s.opts.Service.Forced(), settings.Profile)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	if !chosen {
+		v.ProfileID = ""
+	}
+	s.render(w, http.StatusOK, "setup", v)
 }
 
 func (s *Server) handleSetupOperatorSave(w http.ResponseWriter, r *http.Request) {
@@ -266,8 +277,14 @@ func (s *Server) handleSetupOperatorSave(w http.ResponseWriter, r *http.Request)
 		settings.Profile:  r.PostForm.Get("profil"),
 		settings.Interval: r.PostForm.Get("intervalle"),
 	}
-	if err := settings.Set(r.Context(), s.db, svc.Forced(), input); err != nil {
+	_, locked := svc.Forced()[settings.Profile]
+	err := errors.New("Choisissez votre opérateur.")
+	if input[settings.Profile] != "" || locked {
+		err = settings.Set(r.Context(), s.db, svc.Forced(), input)
+	}
+	if err != nil {
 		v := s.setupView("operateur", 2)
+		v.ProfileID = input[settings.Profile]
 		v.Err = err.Error()
 		s.render(w, http.StatusUnprocessableEntity, "setup", v)
 		return

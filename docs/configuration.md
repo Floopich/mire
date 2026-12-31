@@ -36,7 +36,7 @@ Facultatives. Une variable définie **verrouille** le réglage dans la page. À 
 | `MIRE_MODEM_MOT_DE_PASSE` | — | mot de passe du modem ; sans lui, la collecte reste arrêtée (inutile en SNMP) |
 | `MIRE_INTERVALLE` | `10m` | délai entre deux relevés, une minute au minimum |
 | `MIRE_RAPPROCHE` | `true` | relevés toutes les minutes pendant le quart d'heure qui suit un incident |
-| `MIRE_PROFIL` | `voo` | profil d'opérateur : `voo` (VOO, Orange sur VOO), `telenet` (Telenet, Orange sur Telenet) ou `generique` |
+| `MIRE_PROFIL` | `voo` | profil d'opérateur : `voo` (VOO, Orange sur VOO), `telenet` (Telenet, Orange sur Telenet), `generique` (tout autre opérateur, sans jugement de la ligne) ou l'identifiant d'un [profil personnel](#profil-personnel) |
 | `MIRE_OFDMA_PLANCHER` | celle du profil | modulation habituelle de la voie montante OFDMA, en ordre QAM : `16` pour 16QAM |
 | `MIRE_ABONNEMENT` | — | prix mensuel de l'abonnement en euros, pour la compensation légale belge |
 | `MIRE_RETENTION` | `3650` | conservation en jours, 0 pour illimitée |
@@ -126,6 +126,30 @@ docker compose run --rm mire dechiffrer
 docker compose start mire   # après avoir retiré ou remplacé la clé
 ```
 
+## Profil personnel
+
+Mire juge la ligne avec les seuils de l'opérateur. Pour un opérateur absent de la liste, ou pour vos propres seuils, ajoutez un profil. Il reste dans le dossier des données et survit aux mises à jour.
+
+1. Partez d'un profil existant :
+
+   ```bash
+   docker compose exec -T mire mire profils exporter voo > mon-operateur.json
+   ```
+
+2. Modifiez le fichier. `id` (minuscules, chiffres et tirets) et `name` sont obligatoires, avec un `id` différent de ceux des profils fournis. Remplacez aussi `region`, `country`, `time_zone`, `default_modem_url`, `basis`, `source` et `notes`, ou retirez-les : ceux du modèle décrivent un autre réseau. Les seuils sont expliqués dans [Contribuer](../CONTRIBUTING.md#ajouter-un-opérateur).
+
+3. Importez-le. Un seuil manquant, mal placé ou mal orthographié est refusé, avec la raison :
+
+   ```bash
+   docker compose exec -T mire mire profils importer < mon-operateur.json
+   ```
+
+4. Choisissez-le dans **Réglages, Opérateur et seuils**, ou avec `MIRE_PROFIL`. Pour modifier un profil déjà choisi : importez-le de nouveau, puis `docker compose restart mire`.
+
+Le fichier peut aussi être déposé dans le sous-dossier `profils` des données, sous le nom `<id>.json`. Sans Docker : les mêmes commandes, avec `-donnees /var/lib/mire` juste après `mire profils`, sous le compte `mire`.
+
+Les seuils dépendent du réseau : reprenez ceux de votre opérateur, d'un technicien ou d'une ligne saine. À défaut, gardez « Autre opérateur », qui conserve les relevés sans juger. Vos seuils peuvent servir à d'autres : [proposez-les](../CONTRIBUTING.md#ajouter-un-opérateur).
+
 ## Docker
 
 Image pour `amd64`, `arm64` et `armv7`.
@@ -185,6 +209,7 @@ Ouvrez ensuite `http://<machine>:1340`. Le service tourne sous le compte `mire` 
 | `mire detecter` | cherche le modem sur le réseau |
 | `mire diagnostic` | rapport anonymisé du modem (`-modem http://adresse` pour un modèle inconnu) ; lecture seule |
 | `mire modeles` | liste les modems pris en charge |
+| `mire profils` | liste les profils d'opérateur ; `exporter ID` en écrit un, `importer` ajoute un profil personnel |
 | `mire version` | affiche la version |
 
 Avec Docker : `docker compose exec -it mire mire mot-de-passe`, ou `docker compose exec -T mire mire diagnostic > modem.txt`.

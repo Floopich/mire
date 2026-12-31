@@ -95,8 +95,15 @@ func TestLAssistantEnregistreLOperateur(t *testing.T) {
 	h, svc := monter(t, db, essai{})
 	token := session(t, db)
 	body := get(t, h, token, "/installation/operateur").Body.String()
-	if !strings.Contains(body, "Telenet / Orange") || strings.Index(body, "VOO / Orange") > strings.Index(body, "Autre opérateur") {
+	if !strings.Contains(body, "Telenet / Orange") || strings.Index(body, ">VOO / Orange") > strings.Index(body, ">Autre opérateur<") {
 		t.Errorf("profils proposés, calibrés d'abord : %s", body)
+	}
+	// Rien n'est preselectionne : l'abonne choisit son reseau.
+	if !strings.Contains(body, `<option value="" selected disabled>`) || strings.Contains(body, `<option value="voo" selected>`) {
+		t.Error("un opérateur est présélectionné avant tout choix")
+	}
+	if rec := posteAvec(t, h, token, "/installation/operateur", url.Values{"intervalle": {"20m"}}); rec.Code != http.StatusUnprocessableEntity || svc.reloads != 0 {
+		t.Errorf("sans opérateur : HTTP %d", rec.Code)
 	}
 	rec := posteAvec(t, h, token, "/installation/operateur", url.Values{"profil": {"generique"}, "intervalle": {"20m"}})
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/installation/modem" {
@@ -104,6 +111,9 @@ func TestLAssistantEnregistreLOperateur(t *testing.T) {
 	}
 	if st := svc.State(); st.Profile.ID != "generique" || st.Interval != 20*time.Minute || svc.reloads != 1 {
 		t.Errorf("profil %s, intervalle %v, %d rechargements", st.Profile.ID, st.Interval, svc.reloads)
+	}
+	if body := get(t, h, token, "/installation/operateur").Body.String(); !strings.Contains(body, `<option value="generique" selected>`) {
+		t.Error("le choix fait n'est pas repris")
 	}
 }
 

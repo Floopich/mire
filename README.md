@@ -8,7 +8,7 @@
 
 Mire relève les mesures du modem câble, les conserve et juge chaque canal selon les seuils de l'opérateur.
 
-> **In English.** Mire monitors a DOCSIS cable line: it polls the modem, keeps every reading and rates each channel against the operator's thresholds. French interface; profiles for the VOO and Telenet networks (Belgium), driver for the Technicolor CGA4233.
+> **In English.** Mire monitors a DOCSIS cable line: it polls the modem, keeps every reading and rates each channel against the operator's thresholds. French interface; profiles for the VOO and Telenet networks (Belgium), custom profiles for any other operator, driver for the Technicolor CGA4233.
 
 ## Fonctionnalités
 
@@ -75,6 +75,7 @@ volumes:
 | VOO / Orange | réseau VOO : Wallonie, une partie de Bruxelles |
 | Telenet / Orange | réseau Telenet : Flandre, une partie de Bruxelles |
 | Autre opérateur | relevés conservés, sans jugement de la ligne |
+| [Profil personnel](docs/configuration.md#profil-personnel) | tout réseau, avec vos propres seuils |
 
 Modem absent de la liste : essayez **Modem DOCSIS standard (SNMP)**, avec sa communauté dans le champ Identifiant (`public` est essayé aussi). Beaucoup de modems fournis par l'opérateur ferment le SNMP côté maison : s'il ne répond pas, choisissez « Autre modem », puis **Proposer mon modem** dans la page Modem : le rapport dit aussi si le modem répond en SNMP.
 

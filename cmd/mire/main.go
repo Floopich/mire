@@ -31,6 +31,7 @@ import (
 	"github.com/floopich/mire/internal/collect"
 	"github.com/floopich/mire/internal/journal"
 	"github.com/floopich/mire/internal/modem"
+	"github.com/floopich/mire/internal/operator"
 	"github.com/floopich/mire/internal/service"
 	"github.com/floopich/mire/internal/settings"
 	"github.com/floopich/mire/internal/store"
@@ -60,6 +61,10 @@ Utilisation :
   mire diagnostic [options]      écrit les réponses du modem, anonymisées,
                                  à joindre à une demande ; lecture seule
   mire modeles                   liste les modems pris en charge
+  mire profils                   liste les profils d'opérateur ;
+                                 exporter ID écrit un profil, comme modèle ;
+                                 importer lit un profil personnel sur
+                                 l'entrée standard, le vérifie et l'ajoute
   mire version                   affiche la version
 
 Au premier démarrage, ouvrez l'interface : elle demande un mot de passe,
@@ -98,6 +103,8 @@ func run(args []string) error {
 		return detect(args)
 	case "diagnostic":
 		return diagnostic(args)
+	case "profils":
+		return profiles(args, os.Stdin, os.Stdout)
 	case "modeles":
 		listModels(os.Stdout)
 		return nil
@@ -210,6 +217,11 @@ func serve(args []string) error {
 		return err
 	}
 	defer mgr.Stop()
+	if _, broken := operator.Custom(); len(broken) > 0 {
+		for _, b := range broken {
+			logger.Warn("profil personnel ignoré", "fichier", b.File, "erreur", b.Err)
+		}
+	}
 	if st := mgr.State(); !st.Profile.Calibrated {
 		logger.Warn("opérateur sans seuils : relevés conservés, ligne non qualifiée",
 			"profil", st.Profile.ID)
